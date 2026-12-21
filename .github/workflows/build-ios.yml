@@ -1,0 +1,58 @@
+name: Build unsigned iOS IPA
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install JS dependencies
+        run: npm ci
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+      - name: Build unsigned archive
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          WORKSPACE="$(ls -d -- *.xcworkspace | head -n 1)"
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          echo "workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild archive \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee ../xcodebuild.log | tail -n 80
+      - name: Package the .ipa
+        run: |
+          set -euo pipefail
+          APP="$(find ios/build/App.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)"
+          echo "app=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          find Payload -name '.DS_Store' -delete
+          zip -qry -X masrofi-unsigned.ipa Payload
+          ls -lh masrofi-unsigned.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: masrofi-unsigned-ipa
+          path: masrofi-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

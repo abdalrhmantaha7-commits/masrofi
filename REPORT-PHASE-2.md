@@ -1,0 +1,14 @@
+# Phase 2 Report - masrofi
+- Files changed: App.js, package.json, package-lock.json. Created: storage.js, screens/WelcomeScreen.js, screens/LanguageScreen.js, screens/MainScreen.js, screens/RecordTransactionScreen.js, REPORT-PHASE-2.md.
+- Install command run: npx expo install @react-native-async-storage/async-storage (installed v2.2.0).
+- Welcome strings: AR "أهلاً بيك. ده أول تطبيق من تطوير المطور الصاعد عبد الرحمن طه.", EN "Welcome. This is the first app by the rising developer Abdelrahman Taha.", button "التالي" / "Next".
+- Language strings: Headings "اختر اللغة" / "Choose your language", buttons "العربية" / "English".
+- Main strings: Title "مصروفي" / "Masrofi", buttons "إعداد ميزانية" / "Set budget" & "تسجيل معاملة" / "Record transaction", last tx "آخر معاملة: <amount> جنيه [- <note>]" / "Last transaction: <amount> EGP [- <note>]", footer "Abdelrahman Taha".
+- Record strings: Heading "تسجيل معاملة" / "Record transaction", fields "المبلغ" / "Amount" (placeholder "0") & "ملاحظة" / "Note", buttons "حفظ" / "Save" & "رجوع" / "Back", error "يرجى إدخال مبلغ صحيح أكبر من صفر" / "Please enter a valid amount greater than zero".
+- Welcome a11y: AR text role=header lang=ar (auto-focused); EN text role=text lang=en; Next button role=button label="التالي" hint="ينتقل إلى شاشة اختيار اللغة" lang=ar, min 48x48.
+- Language a11y: AR heading role=header lang=ar (auto-focused); EN heading role=header lang=en; العربية & English buttons role=button with matching labels, hints, lang="ar"/"en", min 48x48.
+- Main a11y: title role=header lang=active (auto-focused); last tx View accessible=true role=text label=text liveRegion=polite lang=active; both buttons role=button label/hint/lang=active min 48x48; footer role=text lang=en.
+- Record a11y: heading role=header lang=active (auto-focused); visible labels hidden from SR (no double-read); inputs have label/hint/lang=active; error role=alert liveRegion=assertive + announced; Save/Back role=button label/hint/lang=active min 48x48.
+- Decision (focus API): used AccessibilityInfo.sendAccessibilityEvent(ref, 'focus') after 150ms because RN 0.88 deprecates setAccessibilityFocus and removes InteractionManager.
+- Decision (onboarding & Set budget): first-launch flag saves when language is chosen so both onboarding screens never repeat; tapping Set budget logs and announces "ميزة إعداد الميزانية ستتوفر قريباً" / "Set budget will be available soon".
+- Decision (Record & currency): amount parser accepts Arabic digits (٠-٩) and comma/٫ decimals; invalid amounts show and announce an error; confirmation defaults to EGP/جنيه and appends optional note; padded View avoids deprecated RN SafeAreaView warning.

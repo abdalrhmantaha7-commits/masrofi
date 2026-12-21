@@ -1,0 +1,10 @@
+# Phase 2B Report - masrofi
+- Files changed: storage.js, screens/MainScreen.js, App.js. Created: screens/BudgetScreen.js, REPORT-PHASE-2B.md. No new dependencies added.
+- Budget screen strings (AR/EN): heading "إعداد الميزانية" / "Set budget", field "الميزانية الشهرية" / "Monthly budget", hint "أدخل إجمالي الميزانية المخصصة لهذا الشهر بالأرقام" / "Enter your total budget for this month using numbers", buttons "حفظ" / "Save" & "رجوع" / "Back", error "يرجى إدخال مبلغ صحيح أكبر من صفر" / "Please enter a valid amount greater than zero".
+- Main summary strings (AR/EN): "الميزانية: <budget> جنيه" / "Budget: <budget> EGP", "الباقي: <remaining> جنيه" / "Left: <remaining> EGP", "تجاوزت الميزانية بـ <over> جنيه" / "Over budget by <over> EGP", "لسه مفيش ميزانية محددة الشهر ده" / "No budget set for this month", "آخر معاملة: <amount> جنيه [- <note>]" / "Last transaction: <amount> EGP [- <note>]".
+- Updated Main button hint (AR/EN): "يفتح شاشة إعداد الميزانية الشهرية" / "Opens the monthly budget setup screen".
+- Month key: getMonthKey(date) formats local calendar year and month as YYYY-MM (e.g. "2026-12"), avoiding UTC midnight month drift; stored in AsyncStorage under @masrofi:budgets as a YYYY-MM map.
+- Remaining calculation: sumTransactionsForMonth sums numeric amounts whose local getMonthKey(new Date(tx.timestamp)) matches the current month, then remaining = roundMoney(budget - spent); if remaining < 0, over-budget text shows abs(remaining).
+- Accessibility: BudgetScreen focuses its header via AccessibilityInfo.sendAccessibilityEvent(ref, 'focus'), hides duplicate field label from SR, and announces invalid input; Main summary is one accessible View with matching accessibilityLabel and active accessibilityLanguage.
+- Decision (rounding): money totals and remaining values round to 2 decimals via Math.round(v * 100) / 100 so floating-point noise (e.g. 69.700000000000003) is never spoken by VoiceOver.
+- Decision (input & note): BudgetScreen accepts Arabic digits (٠-٩) and comma/٫ decimals; Main summary still appends optional transaction note when present and highlights over-budget in high-contrast red (#991B1B on #FEF2F2).

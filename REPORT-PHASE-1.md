@@ -1,0 +1,14 @@
+# Phase 1 Report - masrofi
+- Files touched: replaced App.js with the Phase 1 home screen; created REPORT-PHASE-1.md.
+- Labels (Arabic): Title "مصروفي", Primary button "إضافة مصروف", Secondary button "التقارير".
+- Labels (Latin): Footer "Abdelrahman Taha".
+- Hints (Arabic): "يفتح شاشة إضافة مصروف جديد" (add expense), "يعرض تقارير المصروفات" (reports).
+- Title accessibility: accessibilityRole="header", accessibilityLanguage="ar".
+- Primary button accessibility: accessibilityRole="button", accessibilityLabel="إضافة مصروف", accessibilityHint="يفتح شاشة إضافة مصروف جديد", accessibilityLanguage="ar".
+- Secondary button accessibility: accessibilityRole="button", accessibilityLabel="التقارير", accessibilityHint="يعرض تقارير المصروفات", accessibilityLanguage="ar".
+- Footer accessibility: accessibilityRole="text", accessibilityLanguage="en".
+- Touch targets & order: both buttons set minHeight 48, minWidth 48, padding; no wrapper uses accessible={true}; order is title, primary, secondary, footer.
+- Decision for review (SafeAreaView): RN 0.88 deprecates SafeAreaView with a warning, and Phase 1 forbids extra libraries, so a padded View (top 72, bottom 48) is used instead.
+- Decision for review (StatusBar): removed expo-status-bar import to keep only core react-native imports; app.json light mode styles the status bar.
+- Decision for review (VoiceOver language & logs): added accessibilityLanguage ("ar"/"en") for clean iOS VoiceOver voice switching; button taps log English messages to console.
+- Decision for review (colors & alignment): high-contrast light palette (>8.8:1 ratio); title right-aligned RTL, buttons centered RTL, Latin footer centered LTR.
