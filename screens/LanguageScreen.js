@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useTheme } from '../theme';
+
 export default function LanguageScreen({ onSelectLanguage }) {
   const headingRef = useRef(null);
+  const { colors } = useTheme();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -14,18 +17,18 @@ export default function LanguageScreen({ onSelectLanguage }) {
   }, []);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <Text
           ref={headingRef}
-          style={styles.headingAr}
+          style={[styles.headingAr, { color: colors.textPrimary }]}
           accessibilityRole="header"
           accessibilityLanguage="ar"
         >
           اختر اللغة
         </Text>
         <Text
-          style={styles.headingEn}
+          style={[styles.headingEn, { color: colors.textSecondary }]}
           accessibilityRole="header"
           accessibilityLanguage="en"
         >
@@ -42,11 +45,16 @@ export default function LanguageScreen({ onSelectLanguage }) {
           accessibilityLanguage="ar"
           style={({ pressed }) => [
             styles.button,
-            styles.primaryButton,
-            pressed && styles.primaryButtonPressed,
+            { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
           ]}
         >
-          <Text style={styles.primaryButtonText}>العربية</Text>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.primaryButtonText, { color: colors.primaryText }]}
+          >
+            العربية
+          </Text>
         </Pressable>
 
         <Pressable
@@ -58,10 +66,19 @@ export default function LanguageScreen({ onSelectLanguage }) {
           style={({ pressed }) => [
             styles.button,
             styles.secondaryButton,
-            pressed && styles.secondaryButtonPressed,
+            {
+              backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+              borderColor: colors.primary,
+            },
           ]}
         >
-          <Text style={styles.secondaryButtonText}>English</Text>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.secondaryButtonText, { color: colors.secondaryText }]}
+          >
+            English
+          </Text>
         </Pressable>
       </View>
 
@@ -73,7 +90,6 @@ export default function LanguageScreen({ onSelectLanguage }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
     paddingTop: 72,
     paddingBottom: 48,
     paddingHorizontal: 24,
@@ -86,14 +102,12 @@ const styles = StyleSheet.create({
   headingAr: {
     fontSize: 32,
     fontWeight: '700',
-    color: '#111827',
     writingDirection: 'rtl',
     textAlign: 'right',
   },
   headingEn: {
     fontSize: 22,
     fontWeight: '600',
-    color: '#374151',
     writingDirection: 'ltr',
     textAlign: 'left',
   },
@@ -111,31 +125,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryButton: {
-    backgroundColor: '#0F4C81',
-  },
-  primaryButtonPressed: {
-    backgroundColor: '#0A355C',
-  },
   primaryButtonText: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#FFFFFF',
     writingDirection: 'rtl',
     textAlign: 'center',
   },
   secondaryButton: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#0F4C81',
-  },
-  secondaryButtonPressed: {
-    backgroundColor: '#E6F0FA',
   },
   secondaryButtonText: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#0F4C81',
     writingDirection: 'ltr',
     textAlign: 'center',
   },

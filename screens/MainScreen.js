@@ -1,17 +1,25 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { roundMoney } from '../storage';
+import { isValidBudget, roundMoney } from '../storage';
+import { useTheme } from '../theme';
 
 const COPY = {
   ar: {
     title: 'مصروفي',
     setBudget: 'إعداد ميزانية',
     setBudgetHint: 'يفتح شاشة إعداد الميزانية الشهرية',
+    changeBudget: 'تعديل الميزانية',
+    changeBudgetHint: 'يفتح شاشة تعديل الميزانية الشهرية',
     recordTransaction: 'تسجيل معاملة',
     recordTransactionHint: 'يفتح شاشة تسجيل معاملة جديدة',
     history: 'سجل المعاملات',
     historyHint: 'يعرض معاملات هذا الشهر وإجمالي المصروفات',
+    settings: 'الإعدادات',
+    settingsHint: 'بتفتح اللغة والمظهر ومعلومة عن التطبيق',
+    resetMonth: 'إعادة تعيين',
+    resetMonthHint: 'بيمسح كل معاملات الشهر ده، والميزانية بتفضل زي ما هي، بعد ما تأكد.',
+    resetMonthDisabledHint: 'مفيش معاملات مسجلة الشهر ده',
     resetButton: 'إعادة تعيين البيانات',
     resetHint: 'يمسح جميع البيانات المحفوظة ويعيد التطبيق من شاشة الترحيب',
     resetTitle: 'إعادة تعيين البيانات؟',
@@ -32,10 +40,18 @@ const COPY = {
     title: 'Masrofi',
     setBudget: 'Set budget',
     setBudgetHint: 'Opens the monthly budget setup screen',
+    changeBudget: 'Change budget',
+    changeBudgetHint: "Opens the screen to change this month's budget",
     recordTransaction: 'Record transaction',
     recordTransactionHint: 'Opens the screen to record a new transaction',
     history: 'Transaction history',
     historyHint: "Shows this month's transactions and total spending",
+    settings: 'Settings',
+    settingsHint: 'Opens language, appearance and a line about the app',
+    resetMonth: 'Reset',
+    resetMonthHint:
+      'Deletes every transaction recorded this month. The budget stays as it is, after you confirm.',
+    resetMonthDisabledHint: 'No transactions recorded this month.',
     resetButton: 'Reset app data',
     resetHint: 'Deletes all saved data and restarts from the welcome screen',
     resetTitle: 'Reset app data?',
@@ -55,30 +71,122 @@ const COPY = {
 };
 
 export default function MainScreen({
+  navigation,
   language,
   monthlyBudget,
   monthlySpent,
   lastTransaction,
+  currentMonthTransactionCount = 0,
+  isSummaryReady = true,
+  focusTarget = 'heading',
+  focusRequestId = 0,
+  onScreenFocus,
   onOpenBudget,
   onOpenRecord,
   onOpenHistory,
+  onOpenSettings,
+  onResetMonth,
   onResetAppData,
 }) {
+  const { colors } = useTheme();
   const headingRef = useRef(null);
+  const summaryRef = useRef(null);
+  const isFocusedRef = useRef(true);
+  const wasBlurredRef = useRef(false);
+  const pendingReturnFocusRef = useRef(false);
+  const isSummaryReadyRef = useRef(isSummaryReady);
+  const onScreenFocusRef = useRef(onScreenFocus);
+  isSummaryReadyRef.current = isSummaryReady;
+  onScreenFocusRef.current = onScreenFocus;
+
   const isRtl = language === 'ar';
   const t = COPY[isRtl ? 'ar' : 'en'];
 
   useEffect(() => {
+    if (!isSummaryReady || !isFocusedRef.current || pendingReturnFocusRef.current) {
+      return undefined;
+    }
+    const targetRef = focusTarget === 'summary' ? summaryRef : headingRef;
     const timer = setTimeout(() => {
-      if (headingRef.current) {
-        AccessibilityInfo.sendAccessibilityEvent(headingRef.current, 'focus');
+      if (isFocusedRef.current && targetRef.current) {
+        AccessibilityInfo.sendAccessibilityEvent(targetRef.current, 'focus');
       }
     }, 150);
     return () => clearTimeout(timer);
-  }, []);
+  }, [isSummaryReady, focusTarget, focusRequestId]);
 
-  const hasBudget =
-    typeof monthlyBudget === 'number' && Number.isFinite(monthlyBudget) && monthlyBudget > 0;
+  useEffect(() => {
+    if (!navigation?.addListener) {
+      return undefined;
+    }
+
+    let focusTimer = null;
+    let fallbackTimer = null;
+
+    const clearTimers = () => {
+      if (focusTimer) {
+        clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const focusSummary = (delayMs) => {
+      clearTimers();
+      focusTimer = setTimeout(() => {
+        focusTimer = null;
+        if (isFocusedRef.current && isSummaryReadyRef.current && summaryRef.current) {
+          AccessibilityInfo.sendAccessibilityEvent(summaryRef.current, 'focus');
+        }
+      }, delayMs);
+    };
+
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      isFocusedRef.current = false;
+      wasBlurredRef.current = true;
+      pendingReturnFocusRef.current = false;
+      clearTimers();
+    });
+
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      isFocusedRef.current = true;
+      if (wasBlurredRef.current) {
+        wasBlurredRef.current = false;
+        pendingReturnFocusRef.current = true;
+        if (onScreenFocusRef.current) {
+          onScreenFocusRef.current();
+        }
+        fallbackTimer = setTimeout(() => {
+          if (pendingReturnFocusRef.current) {
+            pendingReturnFocusRef.current = false;
+            focusSummary(0);
+          }
+        }, 450);
+      }
+    });
+
+    const unsubscribeTransitionEnd = navigation.addListener('transitionEnd', (event) => {
+      if (!event?.data?.closing && pendingReturnFocusRef.current) {
+        pendingReturnFocusRef.current = false;
+        focusSummary(100);
+      }
+    });
+
+    return () => {
+      clearTimers();
+      unsubscribeBlur();
+      unsubscribeFocus();
+      unsubscribeTransitionEnd();
+    };
+  }, [navigation]);
+
+  const hasBudget = isValidBudget(monthlyBudget);
+  const hasMonthTransactions = currentMonthTransactionCount > 0;
+  const budgetButtonLabel = hasBudget ? t.changeBudget : t.setBudget;
+  const budgetButtonHint = hasBudget ? t.changeBudgetHint : t.setBudgetHint;
   const remaining = hasBudget ? roundMoney(monthlyBudget - monthlySpent) : null;
   const isOverBudget = hasBudget && remaining < 0;
   const overAmount = isOverBudget ? roundMoney(Math.abs(remaining)) : 0;
@@ -120,51 +228,74 @@ export default function MainScreen({
 
   return (
     <ScrollView
-      style={styles.flex}
+      style={[styles.flex, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.container}
     >
       <View style={styles.header}>
         <Text
           ref={headingRef}
-          style={[styles.title, directionalText]}
+          style={[styles.title, directionalText, { color: colors.textPrimary }]}
           accessibilityRole="header"
           accessibilityLanguage={language}
         >
           {t.title}
         </Text>
 
-        <View
-          accessible={true}
-          accessibilityRole="text"
-          accessibilityLabel={summaryLabel}
-          accessibilityLanguage={language}
-          accessibilityLiveRegion="polite"
-          style={[styles.summaryBox, isOverBudget && styles.summaryBoxOver]}
-        >
-          {summaryLines.map((line, index) => (
-            <Text
-              key={index}
-              style={[
-                styles.summaryText,
-                directionalText,
-                isOverBudget && index === 1 && styles.overBudgetText,
-              ]}
-            >
-              {line}
-            </Text>
-          ))}
-        </View>
+        {isSummaryReady ? (
+          <View
+            ref={summaryRef}
+            collapsable={false}
+            accessible={true}
+            accessibilityRole="text"
+            accessibilityLabel={summaryLabel}
+            accessibilityLanguage={language}
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.summaryBox,
+              {
+                backgroundColor: isOverBudget ? colors.dangerSurface : colors.accentSurface,
+                borderColor: isOverBudget ? colors.danger : colors.primary,
+              },
+            ]}
+          >
+            {summaryLines.map((line, index) => (
+              <Text
+                key={index}
+                accessibilityElementsHidden={true}
+                importantForAccessibility="no-hide-descendants"
+                style={[
+                  styles.summaryText,
+                  directionalText,
+                  { color: isOverBudget && index === 1 ? colors.danger : colors.textPrimary },
+                  isOverBudget && index === 1 && styles.overBudgetText,
+                ]}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+        ) : null}
 
-        {budgetAlertText ? (
+        {isSummaryReady && budgetAlertText ? (
           <View
             accessible={true}
             accessibilityRole="text"
             accessibilityLabel={budgetAlertText}
             accessibilityLanguage={language}
             accessibilityLiveRegion="polite"
-            style={styles.alertBox}
+            style={[
+              styles.alertBox,
+              {
+                backgroundColor: colors.warningSurface,
+                borderColor: colors.warning,
+              },
+            ]}
           >
-            <Text style={[styles.alertText, directionalText]}>
+            <Text
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
+              style={[styles.alertText, directionalText, { color: colors.warning }]}
+            >
               {budgetAlertText}
             </Text>
           </View>
@@ -175,17 +306,28 @@ export default function MainScreen({
         <Pressable
           onPress={onOpenBudget}
           accessibilityRole="button"
-          accessibilityLabel={t.setBudget}
-          accessibilityHint={t.setBudgetHint}
+          accessibilityLabel={budgetButtonLabel}
+          accessibilityHint={budgetButtonHint}
           accessibilityLanguage={language}
           style={({ pressed }) => [
             styles.button,
             styles.secondaryButton,
-            pressed && styles.secondaryButtonPressed,
+            {
+              backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+              borderColor: colors.primary,
+            },
           ]}
         >
-          <Text style={[styles.secondaryButtonText, isRtl ? styles.dirRtl : styles.dirLtr]}>
-            {t.setBudget}
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.secondaryButtonText,
+              { color: colors.secondaryText },
+              isRtl ? styles.dirRtl : styles.dirLtr,
+            ]}
+          >
+            {budgetButtonLabel}
           </Text>
         </Pressable>
 
@@ -197,11 +339,18 @@ export default function MainScreen({
           accessibilityLanguage={language}
           style={({ pressed }) => [
             styles.button,
-            styles.primaryButton,
-            pressed && styles.primaryButtonPressed,
+            { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
           ]}
         >
-          <Text style={[styles.primaryButtonText, isRtl ? styles.dirRtl : styles.dirLtr]}>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.primaryButtonText,
+              { color: colors.primaryText },
+              isRtl ? styles.dirRtl : styles.dirLtr,
+            ]}
+          >
             {t.recordTransaction}
           </Text>
         </Pressable>
@@ -215,18 +364,94 @@ export default function MainScreen({
           style={({ pressed }) => [
             styles.button,
             styles.secondaryButton,
-            pressed && styles.secondaryButtonPressed,
+            {
+              backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+              borderColor: colors.primary,
+            },
           ]}
         >
-          <Text style={[styles.secondaryButtonText, isRtl ? styles.dirRtl : styles.dirLtr]}>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.secondaryButtonText,
+              { color: colors.secondaryText },
+              isRtl ? styles.dirRtl : styles.dirLtr,
+            ]}
+          >
             {t.history}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={onOpenSettings}
+          accessibilityRole="button"
+          accessibilityLabel={t.settings}
+          accessibilityHint={t.settingsHint}
+          accessibilityLanguage={language}
+          style={({ pressed }) => [
+            styles.button,
+            styles.secondaryButton,
+            {
+              backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+              borderColor: colors.primary,
+            },
+          ]}
+        >
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.secondaryButtonText,
+              { color: colors.secondaryText },
+              isRtl ? styles.dirRtl : styles.dirLtr,
+            ]}
+          >
+            {t.settings}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={hasMonthTransactions ? onResetMonth : undefined}
+          disabled={!hasMonthTransactions}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !hasMonthTransactions }}
+          accessibilityLabel={t.resetMonth}
+          accessibilityHint={
+            hasMonthTransactions ? t.resetMonthHint : t.resetMonthDisabledHint
+          }
+          accessibilityLanguage={language}
+          style={({ pressed }) => [
+            styles.button,
+            styles.secondaryButton,
+            hasMonthTransactions
+              ? {
+                  backgroundColor: pressed ? colors.dangerPressed : colors.secondaryBackground,
+                  borderColor: colors.danger,
+                }
+              : {
+                  backgroundColor: colors.disabledBackground,
+                  borderColor: colors.disabledBorder,
+                },
+          ]}
+        >
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.resetMonthButtonText,
+              { color: hasMonthTransactions ? colors.danger : colors.disabledText },
+              isRtl ? styles.dirRtl : styles.dirLtr,
+            ]}
+          >
+            {t.resetMonth}
           </Text>
         </Pressable>
       </View>
 
       <View style={styles.footer}>
         <Text
-          style={styles.footerText}
+          style={[styles.footerText, { color: colors.textSecondary }]}
           accessibilityRole="text"
           accessibilityLanguage="en"
         >
@@ -242,10 +467,21 @@ export default function MainScreen({
             accessibilityLanguage={language}
             style={({ pressed }) => [
               styles.devResetButton,
-              pressed && styles.devResetButtonPressed,
+              {
+                backgroundColor: pressed ? colors.devButtonPressed : colors.devButtonBackground,
+                borderColor: colors.devButtonBorder,
+              },
             ]}
           >
-            <Text style={[styles.devResetText, isRtl ? styles.dirRtl : styles.dirLtr]}>
+            <Text
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.devResetText,
+                { color: colors.devButtonText },
+                isRtl ? styles.dirRtl : styles.dirLtr,
+              ]}
+            >
               {t.resetButton}
             </Text>
           </Pressable>
@@ -258,7 +494,6 @@ export default function MainScreen({
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
   },
   container: {
     flexGrow: 1,
@@ -275,7 +510,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 34,
     fontWeight: '700',
-    color: '#111827',
   },
   textRtl: {
     writingDirection: 'rtl',
@@ -293,33 +527,23 @@ const styles = StyleSheet.create({
   },
   summaryBox: {
     width: '100%',
-    backgroundColor: '#EEF5FC',
     borderWidth: 1,
-    borderColor: '#0F4C81',
     borderRadius: 10,
     paddingVertical: 14,
     paddingHorizontal: 16,
     gap: 6,
   },
-  summaryBoxOver: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#991B1B',
-  },
   summaryText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
     lineHeight: 24,
   },
   overBudgetText: {
-    color: '#991B1B',
     fontWeight: '700',
   },
   alertBox: {
     width: '100%',
-    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#92400E',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -327,7 +551,6 @@ const styles = StyleSheet.create({
   alertText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#92400E',
   },
   actions: {
     width: '100%',
@@ -343,30 +566,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryButton: {
-    backgroundColor: '#0F4C81',
-  },
-  primaryButtonPressed: {
-    backgroundColor: '#0A355C',
-  },
   primaryButtonText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#FFFFFF',
     textAlign: 'center',
   },
   secondaryButton: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#0F4C81',
-  },
-  secondaryButtonPressed: {
-    backgroundColor: '#E6F0FA',
   },
   secondaryButtonText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#0F4C81',
+    textAlign: 'center',
+  },
+  resetMonthButtonText: {
+    fontSize: 18,
+    fontWeight: '600',
     textAlign: 'center',
   },
   footer: {
@@ -376,7 +591,6 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#374151',
     writingDirection: 'ltr',
     textAlign: 'center',
   },
@@ -387,19 +601,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#374151',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  devResetButtonPressed: {
-    backgroundColor: '#F3F4F6',
   },
   devResetText: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#374151',
     textAlign: 'center',
   },
 });

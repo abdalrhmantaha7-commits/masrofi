@@ -8,6 +8,7 @@ import {
   shiftMonthKey,
   sumTransactionsForMonth,
 } from '../storage';
+import { useTheme } from '../theme';
 
 const MONTHS = {
   ar: [
@@ -56,7 +57,7 @@ const COPY = {
     amount: (value) => `${value} جنيه`,
     empty: 'مفيش معاملات الشهر ده',
     back: 'رجوع',
-    backHint: 'يعود إلى الشاشة الرئيسية',
+    backHint: 'يرجع للشاشة الرئيسية',
     separator: '، ',
   },
   en: {
@@ -141,7 +142,8 @@ export function buildComparisonText(selectedTotal, prevTotal, hasPrevData, langu
   return t.compareSame(roundMoney(prevTotal));
 }
 
-export default function HistoryScreen({ language, transactions, onBack }) {
+export default function HistoryScreen({ navigation, language, transactions, onBack }) {
+  const { colors } = useTheme();
   const headingRef = useRef(null);
   const currentMonthKey = getMonthKey();
   const [selectedMonthKey, setSelectedMonthKey] = useState(currentMonthKey);
@@ -168,13 +170,43 @@ export default function HistoryScreen({ language, transactions, onBack }) {
   );
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (headingRef.current) {
-        AccessibilityInfo.sendAccessibilityEvent(headingRef.current, 'focus');
+    let focusTimer = null;
+    let handledByTransition = false;
+
+    const scheduleFocus = (delayMs) => {
+      if (focusTimer) {
+        clearTimeout(focusTimer);
       }
-    }, 150);
-    return () => clearTimeout(timer);
-  }, []);
+      focusTimer = setTimeout(() => {
+        if (headingRef.current) {
+          AccessibilityInfo.sendAccessibilityEvent(headingRef.current, 'focus');
+        }
+      }, delayMs);
+    };
+
+    const unsubscribe = navigation?.addListener?.('transitionEnd', (event) => {
+      if (!event?.data?.closing) {
+        handledByTransition = true;
+        scheduleFocus(100);
+      }
+    });
+
+    const fallbackTimer = setTimeout(() => {
+      if (!handledByTransition) {
+        scheduleFocus(0);
+      }
+    }, 450);
+
+    return () => {
+      if (unsubscribe) {
+        unsubscribe();
+      }
+      clearTimeout(fallbackTimer);
+      if (focusTimer) {
+        clearTimeout(focusTimer);
+      }
+    };
+  }, [navigation]);
 
   const handlePreviousMonth = () => {
     const targetMonth = shiftMonthKey(selectedMonthKey, -1);
@@ -204,23 +236,80 @@ export default function HistoryScreen({ language, transactions, onBack }) {
         accessibilityRole="text"
         accessibilityLabel={rowLabel}
         accessibilityLanguage={language}
-        style={styles.row}
+        style={[
+          styles.row,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+          },
+        ]}
       >
-        <Text style={[styles.rowAmount, directionalText]}>{amountText}</Text>
+        <Text
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.rowAmount, directionalText, { color: colors.textPrimary }]}
+        >
+          {amountText}
+        </Text>
         {noteText ? (
-          <Text style={[styles.rowNote, directionalText]}>{noteText}</Text>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.rowNote, directionalText, { color: colors.textPrimary }]}
+          >
+            {noteText}
+          </Text>
         ) : null}
-        <Text style={[styles.rowDate, directionalText]}>{dateText}</Text>
+        <Text
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.rowDate, directionalText, { color: colors.textSecondary }]}
+        >
+          {dateText}
+        </Text>
       </View>
     );
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[styles.container, { backgroundColor: colors.background }]}
+      collapsable={false}
+      onAccessibilityEscape={onBack}
+    >
       <View style={styles.header}>
+        <View style={[styles.topBar, isRtl ? styles.rowReverse : styles.rowNormal]}>
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={t.back}
+            accessibilityHint={t.backHint}
+            accessibilityLanguage={language}
+            style={({ pressed }) => [
+              styles.backButton,
+              {
+                backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+                borderColor: colors.primary,
+              },
+            ]}
+          >
+            <Text
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.backButtonText,
+                { color: colors.secondaryText },
+                isRtl ? styles.dirRtl : styles.dirLtr,
+              ]}
+            >
+              {t.back}
+            </Text>
+          </Pressable>
+        </View>
+
         <Text
           ref={headingRef}
-          style={[styles.heading, directionalText]}
+          style={[styles.heading, directionalText, { color: colors.textPrimary }]}
           accessibilityRole="header"
           accessibilityLanguage={language}
         >
@@ -236,16 +325,31 @@ export default function HistoryScreen({ language, transactions, onBack }) {
             accessibilityLanguage={language}
             style={({ pressed }) => [
               styles.navButton,
-              pressed && styles.navButtonPressed,
+              {
+                backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+                borderColor: colors.primary,
+              },
             ]}
           >
-            <Text style={[styles.navButtonText, isRtl ? styles.dirRtl : styles.dirLtr]}>
+            <Text
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.navButtonText,
+                { color: colors.secondaryText },
+                isRtl ? styles.dirRtl : styles.dirLtr,
+              ]}
+            >
               {t.prevMonth}
             </Text>
           </Pressable>
 
           <Text
-            style={[styles.monthLabel, isRtl ? styles.dirRtl : styles.dirLtr]}
+            style={[
+              styles.monthLabel,
+              { color: colors.textPrimary },
+              isRtl ? styles.dirRtl : styles.dirLtr,
+            ]}
             accessibilityRole="text"
             accessibilityLabel={monthLabel}
             accessibilityLanguage={language}
@@ -263,14 +367,23 @@ export default function HistoryScreen({ language, transactions, onBack }) {
             accessibilityLanguage={language}
             style={({ pressed }) => [
               styles.navButton,
-              isCurrentMonth && styles.navButtonDisabled,
-              !isCurrentMonth && pressed && styles.navButtonPressed,
+              isCurrentMonth
+                ? {
+                    backgroundColor: colors.disabledBackground,
+                    borderColor: colors.disabledBorder,
+                  }
+                : {
+                    backgroundColor: pressed ? colors.secondaryPressed : colors.secondaryBackground,
+                    borderColor: colors.primary,
+                  },
             ]}
           >
             <Text
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
               style={[
                 styles.navButtonText,
-                isCurrentMonth && styles.navButtonTextDisabled,
+                { color: isCurrentMonth ? colors.disabledText : colors.secondaryText },
                 isRtl ? styles.dirRtl : styles.dirLtr,
               ]}
             >
@@ -284,9 +397,21 @@ export default function HistoryScreen({ language, transactions, onBack }) {
           accessibilityRole="text"
           accessibilityLabel={totalText}
           accessibilityLanguage={language}
-          style={styles.totalBox}
+          style={[
+            styles.totalBox,
+            {
+              backgroundColor: colors.accentSurface,
+              borderColor: colors.primary,
+            },
+          ]}
         >
-          <Text style={[styles.totalText, directionalText]}>{totalText}</Text>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.totalText, directionalText, { color: colors.textPrimary }]}
+          >
+            {totalText}
+          </Text>
         </View>
 
         <View
@@ -294,9 +419,21 @@ export default function HistoryScreen({ language, transactions, onBack }) {
           accessibilityRole="text"
           accessibilityLabel={comparisonText}
           accessibilityLanguage={language}
-          style={styles.comparisonBox}
+          style={[
+            styles.comparisonBox,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
         >
-          <Text style={[styles.comparisonText, directionalText]}>{comparisonText}</Text>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.comparisonText, directionalText, { color: colors.textSecondary }]}
+          >
+            {comparisonText}
+          </Text>
         </View>
       </View>
 
@@ -314,30 +451,12 @@ export default function HistoryScreen({ language, transactions, onBack }) {
           <Text
             accessibilityRole="text"
             accessibilityLanguage={language}
-            style={[styles.emptyText, directionalText]}
+            style={[styles.emptyText, directionalText, { color: colors.textSecondary }]}
           >
             {t.empty}
           </Text>
         }
       />
-
-      <View style={styles.footer}>
-        <Pressable
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel={t.back}
-          accessibilityHint={t.backHint}
-          accessibilityLanguage={language}
-          style={({ pressed }) => [
-            styles.button,
-            pressed && styles.buttonPressed,
-          ]}
-        >
-          <Text style={[styles.buttonText, isRtl ? styles.dirRtl : styles.dirLtr]}>
-            {t.back}
-          </Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -345,7 +464,6 @@ export default function HistoryScreen({ language, transactions, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
     paddingTop: 72,
     paddingBottom: 48,
     paddingHorizontal: 24,
@@ -355,10 +473,28 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingBottom: 14,
   },
+  topBar: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  backButton: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   heading: {
     fontSize: 30,
     fontWeight: '700',
-    color: '#111827',
   },
   textRtl: {
     writingDirection: 'rtl',
@@ -392,41 +528,25 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#0F4C81',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 1,
   },
-  navButtonPressed: {
-    backgroundColor: '#E6F0FA',
-  },
-  navButtonDisabled: {
-    backgroundColor: '#F3F4F6',
-    borderColor: '#9CA3AF',
-  },
   navButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F4C81',
     textAlign: 'center',
-  },
-  navButtonTextDisabled: {
-    color: '#4B5563',
   },
   monthLabel: {
     flex: 1,
     fontSize: 17,
     fontWeight: '700',
-    color: '#111827',
     textAlign: 'center',
   },
   totalBox: {
     width: '100%',
-    backgroundColor: '#EEF5FC',
     borderWidth: 1,
-    borderColor: '#0F4C81',
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -434,13 +554,10 @@ const styles = StyleSheet.create({
   totalText: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#111827',
   },
   comparisonBox: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 16,
@@ -448,7 +565,6 @@ const styles = StyleSheet.create({
   comparisonText: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#374151',
     lineHeight: 22,
   },
   list: {
@@ -466,14 +582,11 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 18,
     fontWeight: '500',
-    color: '#374151',
     paddingVertical: 24,
   },
   row: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
     borderRadius: 10,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -482,41 +595,12 @@ const styles = StyleSheet.create({
   rowAmount: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#111827',
   },
   rowNote: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#111827',
   },
   rowDate: {
     fontSize: 14,
-    color: '#374151',
-  },
-  footer: {
-    width: '100%',
-    paddingTop: 16,
-  },
-  button: {
-    width: '100%',
-    minHeight: 48,
-    minWidth: 48,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#0F4C81',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonPressed: {
-    backgroundColor: '#E6F0FA',
-  },
-  buttonText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#0F4C81',
-    textAlign: 'center',
   },
 });

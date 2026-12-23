@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useTheme } from '../theme';
+
 export default function WelcomeScreen({ onNext }) {
   const headingRef = useRef(null);
+  const { colors } = useTheme();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -14,11 +17,11 @@ export default function WelcomeScreen({ onNext }) {
   }, []);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.content}>
         <Text
           ref={headingRef}
-          style={styles.arabicText}
+          style={[styles.arabicText, { color: colors.textPrimary }]}
           accessibilityRole="header"
           accessibilityLanguage="ar"
         >
@@ -26,7 +29,7 @@ export default function WelcomeScreen({ onNext }) {
         </Text>
 
         <Text
-          style={styles.englishText}
+          style={[styles.englishText, { color: colors.textSecondary }]}
           accessibilityRole="text"
           accessibilityLanguage="en"
         >
@@ -42,11 +45,23 @@ export default function WelcomeScreen({ onNext }) {
         accessibilityLanguage="ar"
         style={({ pressed }) => [
           styles.button,
-          pressed && styles.buttonPressed,
+          { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
         ]}
       >
-        <Text style={styles.buttonTextAr}>التالي</Text>
-        <Text style={styles.buttonTextEn}>Next</Text>
+        <Text
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.buttonTextAr, { color: colors.primaryText }]}
+        >
+          التالي
+        </Text>
+        <Text
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.buttonTextEn, { color: colors.primaryText }]}
+        >
+          Next
+        </Text>
       </Pressable>
     </View>
   );
@@ -55,7 +70,6 @@ export default function WelcomeScreen({ onNext }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
     paddingTop: 72,
     paddingBottom: 48,
     paddingHorizontal: 24,
@@ -70,7 +84,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     lineHeight: 36,
-    color: '#111827',
     writingDirection: 'rtl',
     textAlign: 'right',
   },
@@ -78,7 +91,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '500',
     lineHeight: 28,
-    color: '#374151',
     writingDirection: 'ltr',
     textAlign: 'left',
   },
@@ -89,25 +101,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 24,
     borderRadius: 12,
-    backgroundColor: '#0F4C81',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
-  buttonPressed: {
-    backgroundColor: '#0A355C',
-  },
   buttonTextAr: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#FFFFFF',
     writingDirection: 'rtl',
     textAlign: 'center',
   },
   buttonTextEn: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#FFFFFF',
     writingDirection: 'ltr',
     textAlign: 'center',
   },
